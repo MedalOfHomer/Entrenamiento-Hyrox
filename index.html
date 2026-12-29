@@ -99,6 +99,17 @@ th{font-weight:400;font-size:13px;color:var(--soft);text-align:right;padding:4px
 th:first-child,td:first-child{text-align:left;white-space:nowrap}
 .zone{display:grid;grid-template-columns:86px 1fr 54px;gap:8px;align-items:center;font-size:14px;margin-top:8px}
 .zone b{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--pulse);min-width:2px}.zone span:last-child{text-align:right}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px -16px 0;padding:0 16px 2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--card);font-weight:600;font-size:15px}.chips .on{background:var(--turf);color:var(--onturf)}
+.sg{display:grid;grid-template-columns:26px minmax(0,1fr) 84px;gap:10px;align-items:center;width:100%;min-height:44px;padding:0 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:8px;text-align:left}
+.sg em{font:700 20px BC,sans-serif;text-align:center}.sg .num{font-size:21px;text-align:right}.sg.on{background:var(--tint)}
+.trk{position:relative;height:16px}.trk::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:var(--line)}
+.trk i{position:absolute;top:1px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--c,var(--turf));border:2px solid var(--card)}
+.trk u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.trk s{position:absolute;top:5px;height:6px;border-radius:3px;background:var(--pulse);opacity:.35}
+.scr{overflow-x:auto;margin:0 -14px;padding:0 14px}.scr table{white-space:nowrap}.scr th,.scr td{padding-left:9px;padding-right:9px}
+.key{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);margin-top:10px}.key span{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in oklab,var(--c) 22%,var(--card)),var(--c))}
+.pace{font:600 19px BC,sans-serif;text-align:center;white-space:nowrap}
 /* barra, hoja, aviso */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
@@ -133,6 +144,9 @@ const D=s=>new Date(s+"T12:00:00"),today=()=>iso(new Date());
 const fd=(s,o={weekday:"long",day:"numeric",month:"long"})=>{const t=D(s).toLocaleDateString("es-ES",o);return t[0].toUpperCase()+t.slice(1)};
 const short=s=>D(s).toLocaleDateString("es-ES",{day:"numeric",month:"short"});
 const dur=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+x:m+":"+x};
+const ptime=v=>{v=String(v).trim();const m=v.match(/^(\d+)\s*[:'’´.,]\s*(\d{1,2})/);if(m)return +m[1]*60+ +m[2];const n=v.replace(/\D/g,"");return n?n.length>2?+n.slice(0,-2)*60+ +n.slice(-2):+n:null};
+const mmss=t=>{t=Math.round(t);return t<60?t+'"':Math.floor(t/60)+"'"+String(t%60).padStart(2,"0")+'"'};
+const pv=(k,v)=>k==="t"?ptime(v):num(v),sv=(k,v)=>v==null?"":k==="t"?dur(v):String(v).replace(".",",");
 const pace=v=>v>0.3?dur(1000/v):"–";
 const monday=s=>{const d=D(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)};
 const addD=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
@@ -158,20 +172,26 @@ const vol=(it,s)=>s.ok&&s.kg&&s.reps?s.kg*s.reps*(it.mult||1):0;
 const prog=w=>{let a=0,b=0;for(const it of items(w)){const s=setsOf(w,it);b+=s.length;a+=s.filter(x=>x.ok).length}return[a,b]};
 const wvol=w=>items(w).reduce((t,it)=>t+setsOf(w,it).reduce((q,s)=>q+vol(it,s),0),0);
 const runsOf=id=>Object.values(S.run).filter(r=>r.wid===id);
-const metric=ss=>ss.some(s=>s.kg)?"kg":["reps","cal","m","km","seg","min"].find(k=>ss.some(s=>s[k]))||"reps";
-const UN={kg:"kg",reps:"reps",cal:"cal",m:"m",km:"km",seg:"s",min:"min"};
-function history(){const H={};for(const w of Object.values(S.workout))for(const it of items(w)){const ss=setsOf(w,it).filter(s=>s.ok);if(!ss.length)continue;const e=H[it.ex||it.name]||(H[it.ex||it.name]={ex:it.ex||it.name,name:it.name,s:[]});const d=wdate(w);let q=e.s.find(x=>x.wid===w.id);if(!q)e.s.push(q={wid:w.id,date:d,sets:[],vol:0});q.sets.push(...ss);q.vol+=ss.reduce((t,s)=>t+vol(it,s),0)}
-for(const e of Object.values(H)){e.s.sort((a,b)=>a.date<b.date?-1:1);e.m=metric(e.s.flatMap(x=>x.sets));for(const x of e.s)x.best=x.sets.reduce((a,b)=>((b[e.m]||0)>(a[e.m]||0)||(b[e.m]===a[e.m]&&(b.reps||0)>(a.reps||0)))?b:a);e.best=e.s.reduce((a,b)=>(b.best[e.m]||0)>(a.best[e.m]||0)?b:a)}return H}
-const mark=(m,s)=>m==="kg"?nf(s.kg,2)+" kg"+(s.reps?" × "+nf(s.reps):""):nf(s[m])+" "+UN[m];
-const sport=r=>({1:"Carrera",2:"Bici",4:"Cardio",5:"Natación",10:"Entrenamiento",11:"Caminata",15:"Remo",17:"Senderismo"}[r.sport]||"Actividad");
-const isRun=r=>r.sport===1;
+const metric=ss=>ss.some(s=>s.kg)?"kg":ss.some(s=>s.t)?"t":["reps","cal","m","km","seg","min"].find(k=>ss.some(s=>s[k]))||"reps";
+const UN={t:"tiempo",kg:"kg",reps:"reps",cal:"cal",m:"m",km:"km",seg:"s",min:"min"};
+function history(){const H={};for(const w of Object.values(S.workout))for(const it of items(w)){const ss=setsOf(w,it).filter(s=>s.ok);if(!ss.length)continue;const e=H[it.ex||it.name]||(H[it.ex||it.name]={ex:it.ex||it.name,name:it.name,s:[]});const d=wdate(w);let q=e.s.find(x=>x.wid===w.id);if(!q)e.s.push(q={wid:w.id,date:d,sets:[],vol:0});q.sets.push(...ss.map(s=>({...s,dist:it.dist})));q.vol+=ss.reduce((t,s)=>t+vol(it,s),0)}
+for(const e of Object.values(H)){e.s.sort((a,b)=>a.date<b.date?-1:1);e.m=metric(e.s.flatMap(x=>x.sets));for(const x of e.s)x.best=x.sets.reduce((a,b)=>e.m==="t"?((b.t||1e9)<(a.t||1e9)?b:a):((b[e.m]||0)>(a[e.m]||0)||(b[e.m]===a[e.m]&&(b.reps||0)>(a.reps||0)))?b:a);e.best=e.s.reduce((a,b)=>e.m==="t"?(b.best.t<a.best.t?b:a):(b.best[e.m]||0)>(a.best[e.m]||0)?b:a)}return H}
+const mark=(m,s)=>m==="t"?(s.dist?pace(s.dist/s.t)+" /km":dur(s.t)):m==="kg"?nf(s.kg,2)+" kg"+(s.reps?" × "+nf(s.reps):""):nf(s[m])+" "+UN[m];
+const sport=r=>r.name||({1:"Carrera",2:"Bici",4:"Cardio",5:"Natación",10:"Entrenamiento",11:"Caminata",15:"Remo",17:"Senderismo"}[r.sport]||"Actividad");
+const isRun=r=>r.sport===1;const soft_=r=>/calent|finaliz|enfria|vuelta a la|calma/i.test(r.name||"");
+const addHH=rs=>{const h={};for(const r of rs)for(const[b,t]of Object.entries(r.hh||{}))h[b]=(h[b]||0)+t;return h};
+const did=w=>log(w.id).fin||prog(w)[0]||runsOf(w.id).length;
+// Pasa a las series los tiempos de las vueltas del reloj que tengan la misma distancia.
+function autofill(w){let n=0;for(const it of items(w)){if(!it.dist||!fields(it).some(f=>f.k==="t"))continue;let best=[];for(const r of runsOf(w.id)){const l=(r.laps||[]).filter(l=>Math.abs(l.d-it.dist)<=it.dist*.04&&l.t);if(l.length>best.length)best=l}
+ if(best.length<Math.max(1,Math.ceil(nsets(it)/2)))continue;const ss=setsOf(w,it).map(s=>({...s}));best.forEach((l,i)=>{if(!ss[i]||!ss[i].ok||ss[i].auto){ss[i]={t:l.t,ok:true,auto:true};n++}});upd(w.id,L=>L.ex[it.id]=ss)}return n}
+const sameDay=d=>{const a=Object.values(S.workout).filter(w=>wdate(w)===d);return a.length===1?a[0].id:null};
 
 /* ---------- vistas ---------- */
 const bibN=w=>`<span class="n${String(w.num||"").length>4?" long":""}">${esc(w.num||D(wdate(w)).getDate())}</span>`;
 const pins='<i class="pin a"></i><i class="pin b"></i><i class="pin c"></i><i class="pin d"></i>';
 function home(){
  const ws=Object.values(S.workout),free=Object.values(S.run).filter(r=>!S.workout[r.wid]);
- const act=new Set([...ws.filter(w=>log(w.id).fin||prog(w)[0]).map(wdate),...Object.values(S.run).map(r=>r.date)]);
+ const act=new Set([...ws.filter(did).map(wdate),...Object.values(S.run).map(r=>r.date)]);
  const m=monday(today());
  let h=`<div class="top"><h1>Entrenos</h1><button class="plus" data-a="add" aria-label="Añadir">${I.plus}</button></div>`;
  h+=`<div class="week">${["L","M","X","J","V","S","D"].map((l,i)=>{const d=addD(m,i);return`<div class="${d===today()?"hoy ":""}${act.has(d)?"si":""}"><span>${l}</span><i>${D(d).getDate()}</i></div>`}).join("")}</div>`;
@@ -194,9 +214,11 @@ function exCard(w,it){
  let o=`<div class="ex" data-it="${esc(it.id)}"><div class="exh"><h3>${esc(it.name)}</h3><span class="num">${esc(tgt)}</span></div>`;
  if(it.note)o+=`<p class="sm soft">${esc(it.note)}</p>`;
  if(prev)o+=`<p class="last">Última vez: ${mark(h.m,prev.best)} (${short(prev.date)})</p>`;
- o+=`<div class="sets" style="--c:${F.length}"><div class="set head"><span></span>${F.map(f=>`<span>${esc(f.l||f.k)}</span>`).join("")}<span></span></div>`;
- ss.forEach((s,i)=>{o+=`<div class="set ${s.ok?"ok":""}"><em>${i+1}</em>${F.map(f=>`<input inputmode="decimal" enterkeyhint="done" data-s="${i}" data-k="${esc(f.k)}" aria-label="${esc(it.name)}, serie ${i+1}, ${esc(f.l||f.k)}" value="${s[f.k]==null?"":esc(String(s[f.k]).replace(".",","))}" placeholder="${esc(String(hint(ss,i,f,prev)??"").replace(".",","))}">`).join("")}<button class="chk" data-a="chk" data-s="${i}" aria-pressed="${!!s.ok}" aria-label="Serie ${i+1} hecha">${I.check}</button></div>`});
+ o+=`<div class="sets" style="--c:${F.length+(it.dist?1:0)}"><div class="set head"><span></span>${F.map(f=>`<span>${esc(f.l||f.k)}</span>`).join("")}${it.dist?"<span>min/km</span>":""}<span></span></div>`;
+ ss.forEach((s,i)=>{o+=`<div class="set ${s.ok?"ok":""}"><em>${i+1}</em>${F.map(f=>`<input inputmode="decimal" enterkeyhint="done" data-s="${i}" data-k="${esc(f.k)}" aria-label="${esc(it.name)}, serie ${i+1}, ${esc(f.l||f.k)}" value="${esc(sv(f.k,s[f.k]))}" placeholder="${esc(sv(f.k,hint(ss,i,f,prev)))}">`).join("")}${it.dist?`<span class="pace">${s.t?pace(it.dist/s.t):"–"}</span>`:""}<button class="chk" data-a="chk" data-s="${i}" aria-pressed="${!!s.ok}" aria-label="Serie ${i+1} hecha">${I.check}</button></div>`});
  o+="</div>";
+ const tt_=ss.filter(s=>s.ok&&s.t).map(s=>s.t);
+ if(tt_.length){const me=tt_.reduce((a,b)=>a+b)/tt_.length,g=F.find(f=>f.k==="t")?.t,df=g?Math.round(g-me):0;const P=t=>it.dist?pace(it.dist/t)+" /km":dur(t);o+=`<p class="sm" style="margin-top:12px">${it.dist?"Ritmo medio":"Media"} <b>${P(me)}</b>, entre ${P(Math.min(...tt_))} y ${P(Math.max(...tt_))}.${g?` Objetivo ${P(g)}${df?`: ${it.dist?Math.round(Math.abs(g-me)/it.dist*1000)+" s por km":Math.abs(df)+" s"} más ${df>0?"rápido":"lento"}`:""}.`:""}</p>`;const an=it.dist&&runsOf(w.id).filter(r=>(r.laps||[]).filter(l=>Math.abs(l.d-it.dist)<=it.dist*.04).length>1)[0];if(an)o+=`<button class="btn" style="margin-top:10px" data-go="#/r/${esc(an.id)}">Ver análisis de las series</button>`;if(it.coach)o+=`<button class="btn alt" style="margin-top:10px" data-a="coach">Copiar tiempos para el entrenador</button>`}
  const lo=ss.filter(s=>s.ok).length;
  if(lo&&lo<ss.length)o+=`<button class="rep" data-a="rep">Repetir en las que faltan</button>`;
  else if(lo&&lo===ss.length)o+=`<button class="rep" data-a="more">Añadir una serie</button>`;
@@ -209,8 +231,8 @@ function workout(id){const w=S.workout[id];if(!w)return miss();const L=log(id);H
   if(b.check)h+=`<div class="ex"><button class="warm ${L.warm?"ok":""}" data-a="warm" aria-pressed="${!!L.warm}"><span class="chk">${I.check}</span>${esc(b.check)}</button></div>`;
   if(b.notes)h+=`<details><summary>Ver indicaciones</summary><p class="pre">${esc(b.notes)}</p></details>`;
   h+=(b.items||[]).map(it=>exCard(w,it)).join("")+"</section>"}
- const rs=runsOf(id);
- h+=`<section class="block"><h2>Actividad del reloj</h2>${rs.length?`<div class="list" style="margin-top:10px">${rs.map(rrow).join("")}</div>`:""}<div style="height:10px"></div><button class="btn alt" data-a="fit">Añadir archivo FIT</button></section>`;
+ const rs=runsOf(id).sort((a,b)=>a.start-b.start);
+ h+=`<section class="block"><h2>Actividad del reloj</h2>${rs.length>1?`<div style="height:10px"></div>${tiles(total(rs))}${zones(addHH(rs))}`:""}${rs.length?`<div class="list" style="margin-top:10px">${rs.map(rrow).join("")}</div>`:""}<div style="height:10px"></div><button class="btn alt" data-a="fit">Añadir archivo FIT</button></section>`;
  h+=`<section class="block"><h2>Cierre</h2><label class="l">¿Cómo de duro ha sido? (RPE)</label><div class="rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-a="rpe" data-n="${n}" class="${L.rpe===n?"on":""}" aria-pressed="${L.rpe===n}">${n}</button>`).join("")}</div>
  <label class="l" for="min">Duración (minutos)</label><input class="in" id="min" data-l="min" inputmode="numeric" value="${esc(L.min??"")}">
  <label class="l" for="dt">Fecha</label><input class="in" id="dt" data-l="date" type="date" value="${esc(wdate(w))}">
@@ -223,9 +245,10 @@ const miss=()=>`<div class="top"><button class="back" data-go="#/">${I.back}Entr
 let CH=[];
 function chart(o){ // {title,type,p:[{y,r}],fy,inv,color,x:[a,b],table,zero}
  const id=CH.length;CH.push(o);const W=326,T=14,B=o.h||132,R=W-2,Lx=42,n=o.p.length,ys=o.p.map(p=>p.y).filter(y=>y!=null);
- let mn=o.type==="bar"?0:Math.min(...ys),mx=Math.max(...ys);if(o.type!=="bar"){const q=(mx-mn)*.12||Math.abs(mx)*.05||1;mn-=q;mx+=q}
+ let mn=o.type==="bar"?0:Math.min(...ys),mx=Math.max(...ys);const big=n>30&&o.type!=="bar",mn0=mn;if(big){const z=ys.slice().sort((a,b)=>a-b);mn=z[Math.floor(z.length*.04)];mx=z[Math.ceil(z.length*.96)-1]} // los picos de arranque no aplastan la escala
+ if(o.type!=="bar"){const q=(mx-mn)*.12||Math.abs(mx)*.05||1;mn-=q;mx+=q;if(mn0>=0&&mn<0)mn=0}
  const st=nice((mx-mn)/3,o.time);mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st||st;
- const Y=y=>{const k=(y-mn)/(mx-mn);return o.inv?T+k*(B-T):B-k*(B-T)};
+ const Y=y=>{const k=Math.min(1,Math.max(0,(y-mn)/(mx-mn)));return o.inv?T+k*(B-T):B-k*(B-T)};
  const bw=(R-Lx)/n,X=i=>o.type==="bar"?Lx+bw*(i+.5):n===1?(Lx+R)/2:Lx+6+(R-Lx-12)*i/(n-1);
  o.X=X;o.W=W;let g="";
  for(let v=mn;v<=mx+st/100;v+=st)g+=`<line x1="${Lx}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${Lx-6}" y="${Y(v)+4}" text-anchor="end">${(o.ax||o.fy)(v)}</text>`;
@@ -243,7 +266,7 @@ function cur(e){const s=e.target.closest&&e.target.closest("svg[data-c]");if(!s)
 let range="28";
 function stats(){
  const ws=Object.values(S.workout),rs=Object.values(S.run);H=history();
- const done=ws.filter(w=>log(w.id).fin||prog(w)[0]);
+ const done=ws.filter(did);
  let h=`<div class="top"><h1>Estadísticas</h1></div>`;
  if(!done.length&&!rs.length)return h+`<p>Aquí verás tus marcas, los kilos movidos y los kilómetros en cuanto apuntes la primera serie.</p>`;
  const ds=[...done.map(wdate),...rs.map(r=>r.date)].sort(),end=ds.at(-1)>today()?ds.at(-1):today();
@@ -257,33 +280,70 @@ function stats(){
  const weeks=[...Array(nW)].map((_,i)=>addD(from,7*i)),wk=(title,f,u,dg)=>{const p=weeks.map(m=>{const e=addD(m,6),y=f(d=>d>=m&&d<=e);return{y,l:short(m),r:`Semana del ${short(m)}: ${nf(y,dg)} ${u}`}});return p.some(x=>x.y)?chart({title,type:"bar",p,fy:v=>nf(v,dg),x:[short(weeks[0]),short(weeks.at(-1))],table:["Semana del",u]}):""};
  h+=wk("Kilos por semana",f=>done.filter(w=>f(wdate(w))).reduce((t,w)=>t+wvol(w),0),"kg",0);
  h+=wk("Kilómetros por semana",f=>rs.filter(r=>isRun(r)&&f(r.date)).reduce((t,r)=>t+r.dist/1000,0),"km",1);
- const rr=dr.filter(r=>isRun(r)&&r.dist>500).sort((a,b)=>a.start-b.start);
- if(rr.length>1)h+=chart({title:"Ritmo medio por carrera",p:rr.map(r=>({y:r.time/r.dist*1000,r:`${short(r.date)}: ${pace(r.dist/r.time)} /km en ${nf(r.dist/1000)} km${r.hr?", "+r.hr+" ppm":""}`})),fy:dur,inv:true,time:true,x:[short(rr[0].date),short(rr.at(-1).date)]});
- const best={};for(const r of rs)if(isRun(r))for(const[k,v]of Object.entries(r.best||{}))if(!best[k]||v<best[k].v)best[k]={v,r};
+ h+=wk("Carga del reloj por semana",f=>rs.filter(r=>f(r.date)).reduce((t,r)=>t+(r.load||0),0),"puntos de carga",0);
+ h+=zones(addHH(dr));
+ const rr=dr.filter(r=>isRun(r)&&r.dist>500&&!soft_(r)).sort((a,b)=>a.start-b.start);
+ const RV={v:r=>r.dist/r.time,hr:r=>r.hr,cad:r=>r.cad*2,st:r=>r.step/1000,pw:r=>r.pw};if(rr.length>1){const k=RV[met]?met:"v",M=MET[k];h+=`<h2 class="month">Evolución corriendo</h2>`+chips(Object.keys(RV),k)+chart({title:M.n+" por carrera",p:rr.map(r=>{const v=RV[k](r)||null;return{y:v&&(M.inv?1000/v:v),r:`${short(r.date)}: ${v?M.f(v):"sin dato"}, ${nf(r.dist/1000)} km`}}),fy:M.inv?dur:v=>nf(v,2),inv:!!M.inv,time:!!M.inv,color:M.c,x:[short(rr[0].date),short(rr.at(-1).date)]})}
+ const best={};for(const r of rs)if(isRun(r)&&!soft_(r))for(const[k,v]of Object.entries(r.best||{}))if(!best[k]||v<best[k].v)best[k]={v,r};
  if(Object.keys(best).length)h+=`<h2 class="month">Mejores tiempos</h2><div class="list">${Object.keys(best).sort((a,b)=>a-b).map(k=>`<button class="row" data-go="#/r/${esc(best[k].r.id)}"><span class="m"><b>${nf(k/1000)} km</b><span class="soft sm">${short(best[k].r.date)}, ${pace(k/best[k].v)} /km</span></span><span class="num">${dur(best[k].v)}</span></button>`).join("")}</div>`;
- const E=Object.values(H).sort((a,b)=>(a.m==="kg"?0:1)-(b.m==="kg"?0:1)||a.name.localeCompare(b.name,"es"));
+ const E=Object.values(H).sort((a,b)=>({kg:0,t:1}[a.m]??2)-({kg:0,t:1}[b.m]??2)||a.name.localeCompare(b.name,"es"));
  if(E.length)h+=`<h2 class="month">Mejores marcas</h2><div class="list">${E.map(e=>`<button class="row" data-go="#/e/${esc(encodeURIComponent(e.ex))}"><span class="m"><b>${esc(e.name)}</b><span class="soft sm">${short(e.best.date)}</span></span><span class="num">${mark(e.m,e.best.best)}</span></button>`).join("")}</div>`;
  return h}
 function exercise(k){const e=history()[k];if(!e)return miss();
  const u=UN[e.m];
  return`<div class="top"><button class="back" data-go="#/stats">${I.back}Estadísticas</button></div><h1>${esc(e.name)}</h1><p class="soft">Mejor marca: ${mark(e.m,e.best.best)}, ${short(e.best.date)}</p>`+
- chart({title:e.m==="kg"?"Peso máximo por entreno":"Mejor serie por entreno",p:e.s.map(x=>({y:x.best[e.m]||0,r:`${short(x.date)}: ${mark(e.m,x.best)}`})),fy:v=>nf(v),x:[short(e.s[0].date),short(e.s.at(-1).date)]})+
+ chart({title:e.m==="kg"?"Peso máximo por entreno":"Mejor serie por entreno",inv:e.m==="t",time:e.m==="t",p:e.s.map(x=>({y:e.m==="t"&&x.best.dist?x.best.t/x.best.dist*1000:x.best[e.m]||0,r:`${short(x.date)}: ${mark(e.m,x.best)}`})),fy:e.m==="t"?dur:v=>nf(v),x:[short(e.s[0].date),short(e.s.at(-1).date)]})+
  (e.s.some(x=>x.vol)?chart({title:"Kilos movidos por entreno",type:"bar",p:e.s.map(x=>({y:x.vol,r:`${short(x.date)}: ${nf(x.vol,0)} kg`})),fy:v=>nf(v,0),x:[short(e.s[0].date),short(e.s.at(-1).date)]}):"")+
- `<h2 class="month">Todas las series</h2><div class="ch" style="margin:0"><table><tr><th>Fecha</th><th>${u==="kg"?"kg × reps":u}</th></tr>${e.s.slice().reverse().map(x=>`<tr><td>${short(x.date)}</td><td>${x.sets.map(s=>e.m==="kg"?nf(s.kg,2)+"×"+nf(s.reps):nf(s[e.m])).join("  ")}</td></tr>`).join("")}</table></div>`}
+ `<h2 class="month">Todas las series</h2><div class="ch" style="margin:0"><table><tr><th>Fecha</th><th>${u==="kg"?"kg × reps":e.m==="t"&&e.s[0].best.dist?"min/km":u}</th></tr>${e.s.slice().reverse().map(x=>`<tr><td>${short(x.date)}</td><td>${x.sets.map(s=>e.m==="kg"?nf(s.kg,2)+"×"+nf(s.reps):e.m==="t"?(s.dist?pace(s.dist/s.t):dur(s.t)):nf(s[e.m])).join("  ")}</td></tr>`).join("")}</table></div>`}
+const total=rs=>{const q=k=>rs.reduce((t,r)=>t+(r[k]||0),0),hb=rs.filter(r=>r.hr),T=hb.reduce((t,r)=>t+r.time,0);return[[nf(q("dist")/1000,2)+"<small> km</small>","Distancia total"],[dur(q("time")),"Tiempo en marcha"],[T?Math.round(hb.reduce((t,r)=>t+r.hr*r.time,0)/T)+"<small> ppm</small>":"","Pulso medio"],[Math.max(...rs.map(r=>r.hrx||0))?Math.max(...rs.map(r=>r.hrx||0))+"<small> ppm</small>":"","Pulso máximo"],[q("cal")?q("cal")+"<small> kcal</small>":"","Calorías"],[q("load")?q("load"):"","Carga de entrenamiento"]]};
+const tiles=k=>`<div class="kp">${k.filter(x=>x[0]!=="").map(x=>`<div><span class="num">${x[0]}</span><span class="soft sm">${x[1]}</span></div>`).join("")}</div>`;
+function zones(hh){const[fm,est]=fcmax(),Z=[0,0,0,0,0];let tz=0;for(const[b,t]of Object.entries(hh)){const q=b/fm;Z[q<.6?0:q<.7?1:q<.8?2:q<.9?3:4]+=t;tz+=t}
+ return tz?`<div class="ch"><h3>Zonas de pulso</h3><p class="sm soft">Con pulso máximo de ${fm} ppm${est?", el más alto de tus archivos. Puedes poner el tuyo en Datos.":"."}</p>${Z.map((t,i)=>`<div class="zone"><span>Z${i+1} ${["&lt;60","60-70","70-80","80-90","&gt;90"][i]}%</span><span><b style="width:${t/Math.max(...Z)*100}%${t?"":";display:none"}"></b></span><span>${dur(t)}</span></div>`).reverse().join("")}</div>`:""}
 function fcmax(){const s=num((S.set.main||{}).fc);if(s)return[s,false];return[Math.max(0,...Object.values(S.run).map(r=>r.hrx||0)),true]}
+let met="v",seg=-1;
+const MET={v:{n:"Ritmo",f:v=>pace(v)+" /km",a:l=>l.d/l.t,inv:1},hr:{n:"Pulso",f:v=>Math.round(v)+" ppm",a:l=>l.hr,c:"var(--pulse)"},cad:{n:"Cadencia",f:v=>Math.round(v)+" p/min",a:(l,R)=>l.cad*(R?2:1)},st:{n:"Zancada",f:v=>nf(v,2)+" m",a:l=>l.st/1000},pw:{n:"Potencia",f:v=>Math.round(v)+" W",a:l=>l.pw},alt:{n:"Altitud",f:v=>nf(v,0)+" m",a:l=>{const z=(l.g?.alt||[]).filter(x=>x!=null);return z.length?z.reduce((a,b)=>a+b)/z.length:null}}};
+const goalOf=r=>{const w=S.workout[r.wid];if(!w)return null;for(const it of items(w)){const g=it.dist&&fields(it).find(f=>f.k==="t")?.t;if(g&&(r.laps||[]).filter(l=>Math.abs(l.d-it.dist)<=it.dist*.04).length>=Math.ceil(nsets(it)/2))return it.dist/g}return null};
+const chips=(ks,cur)=>`<div class="chips">${ks.map(k=>`<button data-a="met" data-n="${k}" class="${cur===k?"on":""}" aria-pressed="${cur===k}">${MET[k].n}</button>`).join("")}</div>`;
+// Curva de todos los segmentos superpuestos, con el elegido (o la media) destacado.
+function segChart(L,m,sel,nm){const M=MET[m],G=L.filter(l=>l.g).map(l=>l.g[m]),N=50;if(!G.length||!G.some(a=>a.some(x=>x)))return"";
+ const avg=[...Array(N)].map((_,i)=>{const z=G.map(a=>a[i]).filter(Boolean);return z.length?z.reduce((a,b)=>a+b)/z.length:null}),hi=sel>=0?L[sel].g?.[m]||avg:avg,cv=v=>v==null||v<=0?null:M.inv?1000/v:v;
+ const all=G.flat().map(cv).filter(x=>x!=null).sort((a,b)=>a-b);let mn=all[Math.floor(all.length*.03)],mx=all[Math.ceil(all.length*.97)-1];const q=(mx-mn)*.1||1;mn-=q;mx+=q;const st=nice((mx-mn)/4,M.inv);mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st;
+ const W=326,T=12,B=176,Lx=42,X=i=>Lx+4+(W-Lx-8)*(i+.5)/N,Y=y=>{const k=Math.min(1,Math.max(0,(y-mn)/(mx-mn)));return M.inv?T+k*(B-T):B-k*(B-T)},P=a=>{let d="",pen=0;a.forEach((v,i)=>{const y=cv(v);if(y==null){pen=0;return}d+=(pen?"L":"M")+X(i).toFixed(1)+" "+Y(y).toFixed(1);pen=1});return d};
+ let h="";for(let v=mn;v<=mx+st/100;v+=st)h+=`<line x1="${Lx}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${Lx-6}" y="${Y(v)+4}" text-anchor="end">${M.inv?dur(v):nf(v,2)}</text>`;
+ G.forEach(a=>h+=`<path d="${P(a)}" fill="none" stroke="var(--soft)" stroke-opacity=".32" stroke-width="1.3"/>`);
+ h+=`<line class="cur" y1="${T}" y2="${B}" stroke="var(--soft)" visibility="hidden"/><path d="${P(hi)}" fill="none" stroke="${M.c||"var(--turf)"}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+ const D=sel>=0?L[sel].d:L[0].d;for(let k=0;k<=3;k++)h+=`<text x="${Lx+4+(W-Lx-8)*k/3}" y="${B+18}" text-anchor="${k?k===3?"end":"middle":"start"}">${nf(D*k/3,0)} m</text>`;
+ const id=CH.length;CH.push({X,W,p:hi.map((v,i)=>({y:cv(v),r:v?`A los ${nf(D*(i+.5)/N,0)} m: ${M.f(v)}`:""}))});
+ return`<div class="ch"><h3>${sel>=0?`Dentro de la ${nm} ${sel+1}`:`Dentro de cada ${nm}, media de todas`}</h3><p class="ro" id="ro${id}">Toca la curva para ver cada punto</p><svg viewBox="0 0 ${W} ${B+24}" data-c="${id}" role="img" aria-label="${M.n} a lo largo del segmento">${h}</svg></div>`}
+function routeMap(P,m){P=P.filter(p=>p.la!=null&&p.lo!=null);if(P.length<8)return"";const M=MET[m],c=Math.cos(P[0].la*Math.PI/180),xs=P.map(p=>p.lo*c),ys=P.map(p=>-p.la),a=Math.min(...xs),b=Math.min(...ys),q=Math.max((Math.max(...xs)-a)/300,(Math.max(...ys)-b)/220)||1,wd=(Math.max(...xs)-a)/q,ht=(Math.max(...ys)-b)/q,z=P.map(p=>p[m]).filter(Boolean).sort((x,y)=>x-y);if(!z.length)return"";const lo=z[Math.floor(z.length*.05)],hi=z[Math.ceil(z.length*.95)-1],col=M.c||"var(--turf)";
+ let h="";for(let i=1;i<P.length;i++){if(P[i].cut||P[i-1].cut)continue;const v=P[i][m];const k=v?Math.min(1,Math.max(0,(v-lo)/(hi-lo||1))):0;h+=`<path d="M${((xs[i-1]-a)/q).toFixed(1)} ${((ys[i-1]-b)/q).toFixed(1)}L${((xs[i]-a)/q).toFixed(1)} ${((ys[i]-b)/q).toFixed(1)}" stroke="color-mix(in oklab,${col} ${Math.round(22+78*Math.round(k*4)/4)}%,var(--card))"/>`}
+ return`<div class="ch" style="--c:${col}"><h3>Recorrido según ${M.n.toLowerCase()}</h3><svg style="margin-top:12px" viewBox="${-(326-wd)/2} -6 326 ${ht+12}" role="img" aria-label="Recorrido"><g fill="none" stroke-width="4" stroke-linecap="round">${h}</g></svg><div class="key">${M.f(lo)}<span></span>${M.f(hi)}</div></div>`}
+function segments(r,R,iv){const L=r.laps||[],M=MET[met],goal=met==="v"&&goalOf(r),vs=L.map(l=>M.a(l,R)||null),ok=vs.filter(Boolean),sel=seg>=0&&seg<L.length?seg:-1;if(ok.length<2)return"";
+ let mn=Math.min(...ok,goal||1e9),mx=Math.max(...ok,goal||0);const p=(mx-mn)*.08||1;mn-=p;mx+=p;const x=v=>((v-mn)/(mx-mn)*100).toFixed(1),nm=iv?"serie":"vuelta";
+ let h=`<div class="ch" style="--c:${M.c||"var(--turf)"}"><h3>${M.n} por ${nm}</h3><p class="sm soft" style="margin-bottom:6px">${goal?`La raya es el objetivo: ${pace(goal)} /km. Más a la derecha, más rápido.`:met==="v"?"Más a la derecha, más rápido.":`Toca una ${nm} para ver su detalle.`}</p>${L.map((l,i)=>`<button class="sg ${sel===i?"on":""}" data-a="seg" data-n="${i}" aria-pressed="${sel===i}"><em>${i+1}</em><span class="trk">${goal?`<u style="left:${x(goal)}%"></u>`:""}${vs[i]?`<i style="left:${x(vs[i])}%"></i>`:""}</span><span class="num">${vs[i]?M.f(vs[i]):"–"}</span></button>`).join("")}</div>`;
+ if(sel>=0){const l=L[sel];h+=`<h2 class="month">${iv?"Serie":"Vuelta"} ${sel+1}</h2>`+tiles([[R?pace(l.d/l.t)+"<small> /km</small>":"","Ritmo medio"],[dur(l.t),"Tiempo en "+nf(l.d,0)+" m"],[l.hr?l.hr+"<small> ppm</small>":"","Pulso medio"],[l.hrx?l.hrx+"<small> ppm</small>":"","Pulso máximo"],[l.cad?Math.round(l.cad*(R?2:1)):"","Pasos por minuto"],[l.st?nf(l.st/1000,2)+"<small> m</small>":"","Zancada"],[l.pw?l.pw+"<small> W</small>":"","Potencia"],[l.up!=null?`+${l.up} −${l.dn}<small> m</small>`:"","Desnivel"]]);
+  if(R&&l.sp?.length>1)h+=`<div class="ch"><h3>Ritmo cada 200 m</h3><table><tr><th>Tramo</th><th>Tiempo</th><th>min/km</th></tr>${l.sp.map((q,i)=>`<tr><td>${i*200}–${nf(i*200+q.d,0)} m</td><td>${dur(q.t)}</td><td><b>${pace(q.d/q.t)}</b></td></tr>`).join("")}</table></div>`}
+ h+=segChart(L,met,sel,nm);
+ return h}
 function run(id){const r=S.run[id];if(!r)return miss();const w=S.workout[r.wid],R=isRun(r);
  let h=`<div class="top"><button class="back" data-go="${w?"#/w/"+esc(encodeURIComponent(w.id)):"#/"}">${I.back}${w?"Entreno":"Entrenos"}</button></div><h1>${sport(r)}</h1><p class="soft">${fd(r.date)}, ${new Date(r.start).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</p><div style="height:14px"></div>`;
- const k=[[r.dist?nf(r.dist/1000,2)+"<small> km</small>":"","Distancia"],[dur(r.time),"Tiempo"],[R&&r.dist?pace(r.dist/r.time)+"<small> /km</small>":"","Ritmo medio"],[r.hr?r.hr+"<small> ppm</small>":"","Pulso medio"],[r.hrx?r.hrx+"<small> ppm</small>":"","Pulso máximo"],[r.cad?Math.round(r.cad*(R?2:1))+(R?"<small> ppm</small>":"<small> rpm</small>"):"",R?"Cadencia (pasos/min)":"Cadencia"],[r.asc?r.asc+"<small> m</small>":"","Desnivel"],[r.cal?r.cal+"<small> kcal</small>":"","Calorías"],[r.pw?r.pw+"<small> W</small>":"","Potencia media"],[r.te?nf(r.te):"","Efecto aeróbico"],[r.ate?nf(r.ate):"","Efecto anaeróbico"],[r.gct?nf(r.gct,0)+"<small> ms</small>":"","Contacto con el suelo"],[r.step?nf(r.step/1000,2)+"<small> m</small>":"","Zancada"]].filter(x=>x[0]);
- h+=`<div class="kp">${k.map(x=>`<div><span class="num">${x[0].replace(R&&x[1].startsWith("Cadencia")?"<small> ppm</small>":"\0","")}</span><span class="soft sm">${x[1]}</span></div>`).join("")}</div>`;
- const s=r.ser||[],at=p=>p.d!=null&&r.dist?nf(p.d/1000,2)+" km":dur(p.t),x=s.length?[at(s[0]),at(s.at(-1))]:[];
- const g=(t,k,f,o)=>s.filter(p=>p[k]!=null).length>5?chart({title:t,p:s.map(p=>({y:k==="v"?(p.v>.8?1000/p.v:null):p[k]??null,r:p[k]==null?at(p):`${at(p)}: ${f(p[k])}`})),fy:nf,x,sub:o.sub,...o}):"";
- if(R)h+=g("Ritmo","v",v=>pace(v)+" /km",{inv:true,time:true,fy:dur,sub:"Toca la línea para ver cada punto"});
- h+=g("Pulso","hr",v=>v+" ppm",{color:"var(--pulse)",sub:"Toca la línea para ver cada punto"});
- const[fm,est]=fcmax(),hh=r.hh||{},Z=[0,0,0,0,0];let tz=0;for(const[b,t]of Object.entries(hh)){const q=b/fm;Z[q<.6?0:q<.7?1:q<.8?2:q<.9?3:4]+=t;tz+=t}
- if(tz)h+=`<div class="ch"><h3>Zonas de pulso</h3><p class="sm soft">Con pulso máximo de ${fm} ppm${est?", el más alto de tus archivos. Puedes poner el tuyo en Datos.":"."}</p>${Z.map((t,i)=>`<div class="zone"><span>Z${i+1} ${["&lt;60","60-70","70-80","80-90","&gt;90"][i]}%</span><span><b style="width:${t/Math.max(...Z)*100}%${t?"":";display:none"}"></b></span><span>${dur(t)}</span></div>`).reverse().join("")}</div>`;
- if((r.laps||[]).length>1)h+=`<div class="ch"><h3>Vueltas</h3><table><tr><th>N.º</th><th>km</th><th>Tiempo</th><th>${R?"/km":""}</th><th>ppm</th></tr>${r.laps.map((l,i)=>`<tr><td>${i+1}</td><td>${nf(l.d/1000,2)}</td><td>${dur(l.t)}</td><td>${R?pace(l.d/l.t):""}</td><td>${l.hr||"–"}</td></tr>`).join("")}</table></div>`;
- h+=g("Altitud","alt",v=>nf(v,0)+" m",{sub:"Toca la línea para ver cada punto"});
- const P=s.filter(p=>p.la!=null);if(P.length>10){const c=Math.cos(P[0].la*Math.PI/180),xs=P.map(p=>p.lo*c),ys=P.map(p=>-p.la),a=Math.min(...xs),b=Math.min(...ys),q=Math.max(Math.max(...xs)-a,Math.max(...ys)-b)||1,wd=(Math.max(...xs)-a)/q*200,ht=(Math.max(...ys)-b)/q*200;h+=`<div class="ch"><h3>Recorrido</h3><svg viewBox="-60 -8 ${326} ${ht+16}"><path transform="translate(${(206-wd)/2} 0)" d="M${xs.map((v,i)=>((v-a)/q*200).toFixed(1)+" "+((ys[i]-b)/q*200).toFixed(1)).join("L")}" fill="none" stroke="var(--turf)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`}
+ const TL=[[r.dist?nf(r.dist/1000,2)+"<small> km</small>":"","Distancia"],[dur(r.time),r.el-r.time>30?"Tiempo en marcha":"Tiempo"],[r.el-r.time>30?dur(r.el):"","Tiempo total con pausas"],[R&&r.dist?pace(r.dist/r.time)+"<small> /km</small>":"","Ritmo medio"],[r.hr?r.hr+"<small> ppm</small>":"","Pulso medio"],[r.hrx?r.hrx+"<small> ppm</small>":"","Pulso máximo"],[r.cad?Math.round(r.cad*(R?2:1)):"",R?"Cadencia (pasos/min)":"Cadencia"],[r.step?nf(r.step/1000,2)+"<small> m</small>":"","Zancada"],[r.pw?r.pw+"<small> W</small>":"","Potencia media"],[r.pwx?r.pwx+"<small> W</small>":"","Potencia máxima"],[r.asc||r.des?`+${r.asc||0} −${r.des||0}<small> m</small>`:"","Desnivel"],[r.amin!=null?`${nf(r.amin,0)}–${nf(r.amax,0)}<small> m</small>`:"","Altitud"],[R&&r.vmax?pace(r.vmax)+"<small> /km</small>":"","Ritmo más rápido"],[R&&r.cadx?r.cadx*2:"","Cadencia máxima"],[R&&r.steps?nf(r.steps*2,0):"","Pasos"],[r.cal?r.cal+"<small> kcal</small>":"","Calorías"],[r.load||"","Carga de entrenamiento"],[r.te?nf(r.te):"","Efecto aeróbico"],[r.ate?nf(r.ate):"","Efecto anaeróbico"],[r.gct?nf(r.gct,0)+"<small> ms</small>":"","Contacto con el suelo"]].filter(x=>x[0]!=="");h+=tiles(TL.slice(0,6));
+ const at=p=>p.d!=null&&r.dist?nf(p.d/1000,2)+" km":dur(p.t);
+ if(!r.v3)h+=`<div class="ch"><h3>Falta el detalle</h3><p>Esta actividad se añadió con una versión anterior. Vuelve a añadir el mismo archivo FIT y se completará sin duplicarse.</p><button class="btn" style="margin-top:12px" data-a="file">Añadir archivo FIT</button></div>`;
+ if(r.drift!=null)h+=`<div class="ch"><h3>Deriva del pulso</h3><p>${Math.abs(r.drift)<5?`${nf(r.drift)} %. Por debajo del 5 %: has sostenido bien el esfuerzo.`:r.drift>0?`${nf(r.drift)} %. En la segunda mitad has necesitado más pulso para el mismo ritmo.`:`${nf(r.drift)} %. En la segunda mitad has rendido más con el mismo pulso.`}</p></div>`;
+ const L=r.laps||[],iv=L.filter(l=>l.rest>15).length>=2,s=r.ser||[],have=Object.keys(MET).filter(k=>(k!=="v"||R)&&(s.filter(p=>p[k]!=null).length>5));
+ if(have.length&&!have.includes(met))met=have[0];const M=MET[met];
+ if(iv&&R){const vv=L.map(l=>l.d/l.t),me=L.reduce((t,l)=>t+l.d,0)/L.reduce((t,l)=>t+l.t,0),G=goalOf(r),rc=L.filter(l=>l.rec!=null).map(l=>l.rec);
+  h+=`<h2 class="month">${L.length} series de ${nf(Math.round(L[0].d/10)*10,0)} m</h2><p>Ritmo medio <b>${pace(me)} /km</b>, entre ${pace(Math.max(...vv))} y ${pace(Math.min(...vv))}.${G?` El objetivo era ${pace(G)} /km: has ido ${Math.round(Math.abs(1000/G-1000/me))} s por km más ${me>G?"rápido":"lento"}.`:""}${rc.length?` En cada descanso el pulso ha bajado ${Math.round(rc.reduce((a,b)=>a+b)/rc.length)} ppm de media.`:""}</p>`}
+ else if(L.length>1)h+=`<h2 class="month">Vuelta a vuelta</h2>`;
+ if(have.length)h+=chips(have,met)+segments(r,R,iv);
+ if(iv&&L.some(l=>l.rec!=null)){const f=v=>Math.max(0,Math.min(100,(v-80)/110*100)).toFixed(1);h+=`<div class="ch" style="--c:var(--pulse)"><h3>Recuperación en los descansos</h3><p class="sm soft" style="margin-bottom:6px">Del pulso al parar (derecha) al pulso al volver a salir (izquierda).</p>${L.slice(1).map((l,i)=>l.rec==null?"":`<div class="sg"><em>${i+1}</em><span class="trk"><s style="left:${f(l.hri)}%;width:${(f(L[i].hre)-f(l.hri)).toFixed(1)}%"></s><i style="left:${f(l.hri)}%"></i><i style="left:${f(L[i].hre)}%"></i></span><span class="num">−${l.rec} ppm</span></div>`).join("")}<p class="sm soft" style="margin-top:8px">El reloj estaba en pausa, así que no hay pulso segundo a segundo del descanso, solo el de antes y el de después.</p></div>`}
+ if(iv&&R&&L.every(l=>l.sp?.length>1)){const A=L.flatMap(l=>l.sp.map(q=>q.d/q.t)),lo=Math.min(...A),hi=Math.max(...A),n=Math.max(...L.map(l=>l.sp.length));h+=`<div class="ch"><h3>Ritmo cada 200 m, serie a serie</h3><p class="sm soft">En min/km. Más verde, más rápido.</p><table style="margin-top:6px"><tr><th>Serie</th>${[...Array(n)].map((_,i)=>`<th>${i*200}–${i*200+200} m</th>`).join("")}</tr>${L.map((l,i)=>`<tr><td>${i+1}</td>${l.sp.map(q=>`<td style="background:color-mix(in oklab,var(--turf) ${Math.round((q.d/q.t-lo)/(hi-lo||1)*38)}%,var(--card))">${pace(q.d/q.t)}</td>`).join("")}</tr>`).join("")}</table></div>`}
+ if(have.length){const x=s.length?[at(s[0]),at(s.at(-1))]:[];h+=`<h2 class="month">${iv?"Sesión completa":"Todo el recorrido"}</h2>`+chips(have,met)+chart({title:M.n,h:170,p:s.map(p=>({y:p[met]==null||(M.inv&&p.v<=.8)?null:M.inv?1000/p.v:p[met],r:p[met]==null?at(p):`${at(p)}: ${M.f(p[met])}`})),fy:M.inv?dur:v=>nf(v,2),inv:!!M.inv,time:!!M.inv,color:M.c,x,sub:"Toca la línea para ver cada punto"});
+  h+=routeMap(seg>=0&&L[seg]?.g?L[seg].g.la.map((_,i)=>Object.fromEntries(Object.entries(L[seg].g).map(([k,a])=>[k,a[i]]))):s.map(p=>p.v===undefined&&p.hr===undefined?{...p,la:0,lo:0,cut:1}:p).filter(p=>!p.cut),met)}
+ h+=zones(r.hh||{});
+ if(TL.length>6)h+=`<h2 class="month">Más datos</h2>`+tiles(TL.slice(6));
+ if(L.length>1)h+=`<div class="ch"><h3>Tabla completa</h3><div class="scr"><table><tr><th>N.º</th><th>m</th>${R?"<th>min/km</th>":""}<th>Tiempo</th><th>ppm med.</th><th>ppm máx.</th><th>Pasos/min</th><th>Zancada</th><th>Vatios</th><th>Sube</th><th>Baja</th>${iv?"<th>Descanso previo</th>":""}</tr>${L.map((l,i)=>`<tr><td>${i+1}</td><td>${nf(l.d,0)}</td>${R?`<td><b>${pace(l.d/l.t)}</b></td>`:""}<td>${dur(l.t)}</td><td>${l.hr||"–"}</td><td>${l.hrx||"–"}</td><td>${l.cad?Math.round(l.cad*(R?2:1)):"–"}</td><td>${l.st?nf(l.st/1000,2):"–"}</td><td>${l.pw||"–"}</td><td>${l.up??"–"}</td><td>${l.dn??"–"}</td>${iv?`<td>${l.rest?dur(l.rest):"–"}</td>`:""}</tr>`).join("")}</table></div></div>`;
  const op=Object.values(S.workout).sort((a,b)=>wdate(a)<wdate(b)?1:-1);
  if(op.length)h+=`<label class="l" for="lk">Entreno al que pertenece</label><select class="in" id="lk" data-r="${esc(id)}"><option value="">Ninguno</option>${op.map(o=>`<option value="${esc(o.id)}" ${o.id===r.wid?"selected":""}>${esc(short(wdate(o))+", "+(o.num?o.num+" ":"")+o.title)}</option>`).join("")}</select>`;
  return h+`<div style="height:12px"></div><button class="btn bad" data-a="delr">Borrar actividad</button>`}
@@ -292,7 +352,7 @@ function datos(){const m=S.set.main||{};
  <button class="btn" data-a="backup">Guardar copia</button><div style="height:10px"></div><button class="btn alt" data-a="file">Restaurar copia</button>
  <h2 class="month">Excel</h2><button class="btn alt" data-a="csv">Exportar series (CSV)</button><div style="height:10px"></div><button class="btn alt" data-a="csvr">Exportar actividades (CSV)</button>
  <h2 class="month">Pulso máximo</h2><p class="soft sm" style="margin-bottom:8px">Sirve para calcular las zonas. Si lo dejas vacío, se usa el más alto de tus archivos FIT.</p><input class="in" id="fc" inputmode="numeric" aria-label="Pulso máximo" placeholder="ppm" value="${esc(m.fc||"")}">
- <h2 class="month">Añadir entrenos con Claude</h2><p class="soft sm" style="margin-bottom:10px">Si empiezas un chat nuevo, pega estas instrucciones junto a las capturas del entreno y te dará el código listo para la app.</p><button class="btn alt" data-a="prompt">Copiar instrucciones</button>`}
+ <h2 class="month">Añadir entrenos con Claude</h2><p class="soft sm" style="margin-bottom:10px">Si empiezas un chat nuevo, pega estas instrucciones junto a las capturas del entreno y te dará el código listo para la app.</p><button class="btn alt" data-a="prompt">Copiar instrucciones</button><h2 class="month">Versión</h2><p class="soft sm" style="margin-bottom:10px">Tienes la versión 3. Tus datos no cambian al actualizar.</p><button class="btn alt" data-a="update">Buscar actualización</button>`}
 
 /* ---------- FIT ---------- */
 const FIT0=631065600;
@@ -307,16 +367,34 @@ function parseFIT(buf){const v=new DataView(buf),n=v.byteLength;if(n<14||v.getUi
   if(m[253]!=null)lt=m[253];else if(ts!=null)m[253]=ts;
   if([0,12,18,19,20].includes(d.g))(M[d.g]=M[d.g]||[]).push(m)}}catch(e){if(!M[20]&&!M[18])throw e}
  return M}
+// Detalle de un segmento: curva cada ~2 % de la distancia, parciales de 200 m y desnivel.
+function detail(a,o,isR){const q=a.filter(x=>x[5]!=null);if(q.length<10||!o.d)return{};const d0=q[0][5],span=(q.at(-1)[5]-d0)||1,t0=q[0][253],T=(q.at(-1)[253]-t0)||1,N=50,X=x=>(x[5]-d0)/span,g={hr:[],v:[],cad:[],st:[],pw:[],alt:[],la:[],lo:[]},b=[...Array(N)].map(()=>[]);
+ for(const x of q)b[Math.min(N-1,Math.floor(X(x)*N))].push(x);
+ const m=(c,f)=>{const z=c.map(f).filter(x=>x!=null&&x===x);return z.length?z.reduce((x,y)=>x+y)/z.length:null},R=(x,d)=>x==null?null:+x.toFixed(d);
+ for(const c of b){g.hr.push(R(m(c,x=>x[3]),0));g.v.push(R(m(c,x=>x[73]??x[6])/1000||null,2));g.cad.push(R(m(c,x=>x[4]||null)*(isR?2:1)||null,0));g.st.push(R(m(c,x=>x[85]||null)/1e4||null,2));g.pw.push(R(m(c,x=>x[7]||null),0));g.alt.push(R(m(c,x=>{const y=x[78]??x[2];return y==null?null:y/5-500}),1));g.la.push(R(m(c,x=>x[0]==null?null:x[0]*180/2**31),5));g.lo.push(R(m(c,x=>x[1]==null?null:x[1]*180/2**31),5))}
+ const at=f=>{let i=1;while(i<q.length-1&&X(q[i])<f)i++;const p=q[i-1],n=q[i],w=X(n)-X(p);return p[253]-t0+(w>0?(f-X(p))/w:0)*(n[253]-p[253])};
+ const sp=[];if(o.d>=300)for(let d=0;d<o.d-20;d+=200){const e=Math.min(o.d,d+200);if(e-d<60)break;const A=d?at(d/o.d):0,B=e>=o.d-1?T:at(e/o.d);sp.push({d:e-d,t:+((B-A)*o.t/T).toFixed(1)})}
+ let up=0,dn=0,ref=null;for(const y of g.alt){if(y==null)continue;if(ref==null)ref=y;if(y-ref>=1){up+=y-ref;ref=y}else if(ref-y>=1){dn+=ref-y;ref=y}}
+ return{g,sp,up:Math.round(up),dn:Math.round(dn)}}
 function fitToRun(buf){const M=parseFIT(buf),rec=(M[20]||[]).filter(r=>r[253]),ss=M[18]||[],s=ss[0]||{};if(!rec.length&&!ss.length)throw Error("vacío");
  const sum=k=>ss.reduce((t,x)=>t+(x[k]||0),0),t0=s[2]||rec[0]?.[253]||s[253],start=(t0+FIT0)*1000;
+ 
+ // Algunos relojes (Zepp/Amazfit) no graban la distancia punto a punto: se reconstruye con la velocidad y se ajusta a cada vuelta.
+ const V=x=>(x[73]??x[6]??0)/1000,lp=(M[19]||[]).filter(l=>l[253]&&l[9]);
+ if(rec.length&&!rec.some(x=>x[5]!=null)){let acc=0,i=0;for(const g of lp.length?lp:[{253:1e12,9:sum(9)}]){const a=[];while(i<rec.length&&rec[i][253]<=g[253])a.push(rec[i++]);const kn=a.map(V).filter(Boolean),av=kn.length?kn.reduce((x,y)=>x+y)/kn.length:0,w=a.map((x,k)=>(V(x)||(x[73]==null&&x[6]==null?av:0))*(k?Math.min(3,x[253]-a[k-1][253]):1)),W=w.reduce((x,y)=>x+y,0);let c=0;a.forEach((x,k)=>{c+=w[k];if(W)x[5]=acc+g[9]*c/W});acc+=g[9]}}
  const hrs=rec.map(r=>r[3]).filter(Boolean),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y)/a.length):null;
- const r={id:"r"+t0,start,date:iso(new Date(start)),sport:s[5]??M[12]?.[0]?.[0]??0,sub:s[6],dist:sum(9)/100||(rec.at(-1)?.[5]||0)/100,time:sum(8)/1000||(rec.length?rec.at(-1)[253]-rec[0][253]:0),el:sum(7)/1000,cal:sum(11)||null,hr:(ss.length===1&&s[16])||avg(hrs),hrx:Math.max(0,...ss.map(x=>x[17]||0))||hrs.reduce((a,b)=>Math.max(a,b),0)||null,cad:s[18]||null,pw:s[20]||null,asc:sum(22)||null,te:s[24]?s[24]/10:null,ate:s[137]?s[137]/10:null,gct:s[91]?s[91]/10:null,step:s[134]?s[134]/10:null};
- r.laps=(M[19]||[]).filter(l=>l[8]).map(l=>({t:l[8]/1000,d:(l[9]||0)/100,hr:l[15]||null,hrx:l[16]||null,pw:l[19]||null}));
+ const r={id:"r"+t0,start,date:iso(new Date(start)),sport:s[5]??M[12]?.[0]?.[0]??0,sub:s[6],dist:sum(9)/100||(rec.at(-1)?.[5]||0)/100,time:sum(8)/1000||(rec.length?rec.at(-1)[253]-rec[0][253]:0),el:sum(7)/1000,cal:sum(11)||null,hr:(ss.length===1&&s[16])||avg(hrs),hrx:Math.max(0,...ss.map(x=>x[17]||0))||hrs.reduce((a,b)=>Math.max(a,b),0)||null,cad:s[18]||null,pw:s[20]||null,pwx:s[21]||null,load:sum(168)?Math.round(sum(168)/65536):null,asc:sum(22)||null,te:s[24]?s[24]/10:null,ate:s[137]?s[137]/10:null,gct:s[91]?s[91]/10:null,step:s[134]?s[134]/10:null};
+ const mean=(a,k)=>{const z=a.map(x=>x[k]).filter(Boolean);return z.length?z.reduce((x,y)=>x+y)/z.length:null};let pe=t0-1,hp=null;
+ r.laps=(M[19]||[]).filter(l=>l[8]).map(l=>{let a=rec.filter(x=>x[253]>pe&&x[253]<=l[253]),rest=0,i0=0;const first=pe<t0;for(let i=0;i<a.length;i++){const g=a[i][253]-(i?a[i-1][253]:pe);if(!(first&&!i)&&g>15&&g>rest){rest=g;i0=i}}
+  if(rest)a=a.slice(i0);pe=l[253];const hs=a.filter(x=>x[3]),hi=hs[0]&&hs[0][253]-a[0][253]<=10?hs[0][3]:null,he=hs.length?hs.at(-1)[3]:null;
+  const o={t:l[8]/1000,d:(l[9]||0)/100,hr:Math.round(mean(a,3))||l[15]||null,hrx:hs.reduce((q,x)=>Math.max(q,x[3]),0)||l[16]||null,pw:Math.round(mean(a,7))||l[19]||null,cad:mean(a,4)||l[17]||null,st:mean(a,85)?mean(a,85)/10:null,rest,hri:hi,hre:he,rec:rest&&hp&&hi?hp-hi:null};hp=he;return Object.assign(o,detail(a,o,r.sport===1))});
+ r.v3=1;r.des=sum(23)||null;r.vmax=(s[125]??s[15])/1000||null;r.hrn=s[64]||null;r.cadx=s[19]||null;r.steps=s[10]||null;const as=rec.map(x=>x[78]??x[2]).filter(x=>x!=null).map(x=>x/5-500);if(as.length){r.amin=Math.min(...as);r.amax=Math.max(...as)}
+ if(r.time>1200&&!r.laps.some(l=>l.rest>15)){const z=rec.filter(x=>x[3]&&(x[73]??x[6])),h=z.length>>1,ef=a=>mean(a.map(x=>({1:(x[73]??x[6])})),1)/mean(a,3);if(h>300)r.drift=(1-ef(z.slice(h))/ef(z.slice(0,h)))*100}
  const hh={};for(let i=1;i<rec.length;i++){const dt=rec[i][253]-rec[i-1][253];if(rec[i][3]&&dt>0&&dt<=30)hh[rec[i][3]]=(hh[rec[i][3]]||0)+dt}r.hh=hh;
  const q=rec.filter(x=>x[5]!=null);r.best={};
- if(r.sport===1)for(const k of[1000,3000,5000,10000,21097]){let b=1e9;for(let i=0,j=0;j<q.length;j++)while(q[j][5]-q[i][5]>=k*100){const T=q[j][253]-q[i][253],D=(q[j][5]-q[i][5])/100;if(T>0)b=Math.min(b,T*k/D);i++}if(b<1e9)r.best[k]=Math.round(b)}
+ if(r.sport===1)for(const k of[1000,3000,5000,10000,21097]){let b=1e9;for(let i=0,j=0;j<q.length;j++){if(j&&q[j][253]-q[j-1][253]>15)i=j;while(q[j][5]-q[i][5]>=k*100){const T=q[j][253]-q[i][253],D=(q[j][5]-q[i][5])/100;if(T>0)b=Math.min(b,T*k/D);i++}}if(b<1e9)r.best[k]=Math.round(b)}
  const N=360,st=Math.max(1,rec.length/N),me=(a,k)=>{const z=a.map(x=>x[k]).filter(x=>x!=null);return z.length?z.reduce((x,y)=>x+y)/z.length:null},f=(x,d)=>x==null?undefined:+x.toFixed(d);
- r.ser=[];for(let i=0;i<rec.length;i+=st){const a=rec.slice(Math.floor(i),Math.max(Math.floor(i)+1,Math.floor(i+st))),l=a.at(-1),vv=me(a,73)??me(a,6),al=me(a,78)??me(a,2);r.ser.push({t:l[253]-rec[0][253],d:l[5]!=null?f(l[5]/100,0):undefined,hr:f(me(a,3),0),v:vv==null?undefined:f(vv/1000,2),alt:al==null?undefined:f(al/5-500,0),la:l[0]!=null?f(l[0]*180/2**31,5):undefined,lo:l[1]!=null?f(l[1]*180/2**31,5):undefined})}
+ r.ser=[];const cs=[];rec.forEach((x,i)=>{const c=cs.at(-1);if(!c||c.length>=st||x[253]-c.at(-1)[253]>15)cs.push([x]);else c.push(x)});for(const a of cs){const l=a.at(-1),vv=me(a,73)??me(a,6),al=me(a,78)??me(a,2),pr=r.ser.at(-1);if(pr&&a[0][253]-rec[0][253]-pr.t>15)r.ser.push({t:pr.t,d:pr.d});r.ser.push({cad:f(me(a,4)==null?null:me(a,4)*(r.sport===1?2:1),0),pw:f(me(a,7),0),st:f(me(a,85)==null?null:me(a,85)/1e4,2),t:l[253]-rec[0][253],d:l[5]!=null?f(l[5]/100,0):undefined,hr:f(me(a,3),0),v:vv==null?undefined:f(vv/1000,2),alt:al==null?undefined:f(al/5-500,0),la:l[0]!=null?f(l[0]*180/2**31,5):undefined,lo:l[1]!=null?f(l[1]*180/2**31,5):undefined})}
  return r}
 async function unzip(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error("zip");let p=v.getUint32(e+16,true);const out=[];
  for(let i=v.getUint16(e+10,true);i>0;i--){const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),o=v.getUint32(p+42,true),nm=new TextDecoder().decode(u.subarray(p+46,p+46+nl));p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);if(!/\.fit$/i.test(nm)||nm.startsWith("__MACOSX"))continue;const a=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),d=u.slice(a,a+cs);out.push(m?await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer():d.buffer)}return out}
@@ -327,14 +405,14 @@ function addText(t){let j;const a=t.indexOf("{"),b=t.lastIndexOf("}");try{j=JSON
  if(!Array.isArray(j.blocks)||!j.title)throw Error("Este código no es de un entreno.");
  if(!/^\d{4}-\d\d-\d\d$/.test(j.date||""))j.date=today();j.id=String(j.id||j.date+"-"+(j.num||j.title));
  let n=0;const seen=new Set();for(const it of items(j)){n++;it.id=String(it.id||it.ex||"i"+n);while(seen.has(it.id))it.id+="-b";seen.add(it.id);it.name=it.name||it.ex||"Ejercicio"}
- const old=S.workout[j.id];put("workout",j.id,j);return{msg:old?"Entreno actualizado, tus series siguen ahí":"Entreno añadido",go:"#/w/"+encodeURIComponent(j.id)}}
+ const old=S.workout[j.id];put("workout",j.id,j);for(const q of Object.values(S.run))if(!q.wid&&q.date===wdate(j)&&sameDay(q.date)===j.id)put("run",q.id,{...q,wid:j.id});autofill(j);return{msg:old?"Entreno actualizado, tus series siguen ahí":"Entreno añadido",go:"#/w/"+encodeURIComponent(j.id)}}
 let fitFor=null;
-$("#file").onchange=async e=>{const fs=[...e.target.files];e.target.value="";let last=null,bad=[];
+$("#file").onchange=async e=>{const fs=[...e.target.files];e.target.value="";let last=null,bad=[],fw=null;
  for(const f of fs){try{const b=await f.arrayBuffer(),u=new Uint8Array(b);let fits=null;
   if(u[0]===80&&u[1]===75){fits=await unzip(b);if(!fits.length)throw Error("El ZIP no contiene ningún archivo FIT.")}else if(u[8]===46&&u[9]===70&&u[10]===73&&u[11]===84)fits=[b];
-  if(fits)for(const x of fits){let r;try{r=fitToRun(x)}catch{throw Error("No se puede leer este FIT. Expórtalo otra vez desde el reloj o su app.")}const o=S.run[r.id];r.wid=fitFor||o?.wid||null;put("run",r.id,r);last={msg:o?"Actividad actualizada":"Actividad añadida",go:"#/r/"+r.id}}
+  if(fits)for(const x of fits){let r;try{r=fitToRun(x)}catch{throw Error("No se puede leer este FIT. Expórtalo otra vez desde el reloj o su app.")}const o=S.run[r.id];r.wid=fitFor||o?.wid||sameDay(r.date);const nm=f.name.replace(/\.[^.]*$/,"").replace(/[\d_.()-]+/g," ").trim();if(fits.length===1&&nm.length>3&&nm.length<25&&!/zepp|activ|garmin|strava|export|fit/i.test(nm))r.name=nm.replace(/^Finalizacion$/i,"Finalización");put("run",r.id,r);const W=S.workout[r.wid];if(W){autofill(W);fw=W.id}last={msg:o?"Actividad actualizada":"Actividad añadida",go:"#/r/"+r.id}}
   else last=addText(new TextDecoder().decode(b))}catch(x){bad.push(f.name+": "+(x.message||"no se puede leer"))}}
- fitFor=null;close();if(last){toast(last.msg);go(last.go)}if(bad.length)sheet(`<h2>No se ha podido añadir</h2><p>${bad.map(esc).join("<br>")}</p><button class="btn" data-a="close">Entendido</button>`)};
+ fitFor=null;close();if(fw&&last)last.go="#/w/"+encodeURIComponent(fw);if(last){toast(last.msg);go(last.go)}if(bad.length)sheet(`<h2>No se ha podido añadir</h2><p>${bad.map(esc).join("<br>")}</p><button class="btn" data-a="close">Entendido</button>`)};
 async function save(name,txt,type){const f=new File([txt],name,{type});try{if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia("(pointer:coarse)").matches){await navigator.share({files:[f]});return true}}catch(e){if(e.name==="AbortError")return false}
  const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);return true}
 const csv=r=>"\ufeff"+r.map(l=>l.map(c=>{c=c==null?"":typeof c==="number"?String(c).replace(".",","):String(c);if(/^[=+@-]/.test(c))c="'"+c;return/[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(";")).join("\r\n");
@@ -344,7 +422,7 @@ Formato:
  {"name":"Calentamiento","check":"Calentamiento hecho","notes":"texto completo con saltos \\n"},
  {"name":"Fuerza","scheme":"5 series, descanso 2 min","items":[
   {"ex":"press-banca","name":"Press de banca con barra","sets":5,"target":"5 × 5","mult":1,"note":"opcional","fields":[{"k":"kg","l":"kg"},{"k":"reps","l":"reps","t":5}]}]}]}
-Reglas: "k" puede ser kg, reps, cal, rpm, m, km, seg o min; "l" es la etiqueta visible; "t" es el objetivo numérico. "mult" multiplica kg × reps para el volumen: 2 si es por lado, y otra vez ×2 si los kg son de una mancuerna y se usan dos a la vez. "ex" identifica el ejercicio entre entrenos: reutiliza el mismo si ya existe. Si el mismo ejercicio sale dos veces en un entreno, pon un "id" distinto a cada uno. Si el texto y la lista de series no coinciden, sigue el texto y avísame.
+Reglas: "k" puede ser kg, reps, t (tiempo de la serie, en segundos), cal, rpm, m, km, seg o min; "l" es la etiqueta visible; "t" es el objetivo numérico. "mult" multiplica kg × reps para el volumen: 2 si es por lado, y otra vez ×2 si los kg son de una mancuerna y se usan dos a la vez. En series de carrera usa "k":"t" con el objetivo en segundos, añade al ejercicio "dist" en metros (la app rellena los tiempos con el FIT) y "coach" con la línea tal como la escribe el entrenador, por ejemplo {"ex":"serie-600","name":"Serie de 600 m","sets":8,"target":"8 × 600 m","dist":600,"coach":"8x600 (2'50\\") R3'","fields":[{"k":"t","l":"tiempo","t":170}]}. "ex" identifica el ejercicio entre entrenos: reutiliza el mismo si ya existe. Si el mismo ejercicio sale dos veces en un entreno, pon un "id" distinto a cada uno. Si el texto y la lista de series no coinciden, sigue el texto y avísame.
 Ejercicios que ya existen: ${[...new Map(Object.values(S.workout).flatMap(items).map(i=>[i.ex,i.name]))].map(([k,n])=>k+" ("+n+")").join(", ")||"ninguno todavía"}`;
 
 /* ---------- interacción ---------- */
@@ -357,11 +435,11 @@ const parts=()=>{const[a,...b]=(location.hash.replace(/^#\//,"")||"").split("/")
 function render(keep){CH=[];const[a,b]=parts(),y=scrollY;app.innerHTML=a==="w"?workout(b):a==="r"?run(b):a==="e"?exercise(b):a==="stats"?stats():a==="datos"?datos():home();
  if(!db)app.insertAdjacentHTML("afterbegin",'<p class="ex sm" style="margin:0 0 14px">Vista previa: lo que apuntes aquí no se guarda.</p>');
  const t={e:"stats",stats:"stats",datos:"datos"}[a]||"home";document.querySelectorAll("nav a").forEach(n=>n.classList.toggle("on",n.dataset.t===t));scrollTo(0,keep===true?y:0)}
-addEventListener("hashchange",()=>{close();render()});
+addEventListener("hashchange",()=>{seg=-1;close();render()});
 const upd=(id,f)=>{const L=JSON.parse(JSON.stringify(log(id)));L.ex=L.ex||{};f(L);put("log",id,L)};
 function redraw(w,it){H=history();const el=[...document.querySelectorAll(".ex[data-it]")].find(x=>x.dataset.it===it.id);el.outerHTML=exCard(w,it)}
 const ctx=el=>{const w=S.workout[parts()[1]],k=el.closest("[data-it]")?.dataset.it;return[w,w&&items(w).find(i=>i.id===k)]};
-function fill(w,it,ss,i){const h=H[it.ex||it.name],prev=h&&h.s.filter(x=>x.wid!==w.id&&x.date<=wdate(w)).pop();for(const f of fields(it))if(ss[i][f.k]==null){const v=num(hint(ss,i,f,prev));if(v!=null)ss[i][f.k]=v}ss[i].ok=true}
+function fill(w,it,ss,i){const h=H[it.ex||it.name],prev=h&&h.s.filter(x=>x.wid!==w.id&&x.date<=wdate(w)).pop();for(const f of fields(it))if(ss[i][f.k]==null){const v=hint(ss,i,f,prev);if(v!=null)ss[i][f.k]=v}ss[i].ok=true}
 async function paste(){let t="";try{t=await navigator.clipboard.readText()}catch{}
  if(t.includes('"blocks"'))try{const r=addText(t);close();toast(r.msg);go(r.go);return}catch(e){toast(e.message)}
  sheet(`<h2>Pegar entreno</h2><p class="soft">Mantén pulsado el recuadro y elige Pegar.</p><textarea class="in" id="pt" rows="6" aria-label="Código del entreno"></textarea><button class="btn" data-a="ptok">Añadir entreno</button><button class="btn alt" data-a="close">Cancelar</button>`)}
@@ -373,6 +451,7 @@ document.addEventListener("click",async e=>{const g=e.target.closest("[data-go]"
  else if(A==="file"||A==="fit"){fitFor=A==="fit"?id:null;$("#file").click()}
  else if(A==="chk"){const[w,it]=ctx(b),i=+b.dataset.s,ss=setsOf(w,it).map(s=>({...s}));ss[i].ok?ss[i].ok=false:fill(w,it,ss,i);upd(w.id,L=>L.ex[it.id]=ss);redraw(w,it)}
  else if(A==="rep"){const[w,it]=ctx(b),ss=setsOf(w,it).map(s=>({...s})),m=ss.filter(s=>s.ok).at(-1);ss.forEach((s,i)=>{if(!s.ok)ss[i]={...m,...s,ok:true}});upd(w.id,L=>L.ex[it.id]=ss);redraw(w,it)}
+ else if(A==="coach"){const[w,it]=ctx(b),tx=it.coach+"\n\n"+setsOf(w,it).filter(s=>s.ok&&s.t).map(s=>mmss(s.t)).join(" | ");try{await navigator.clipboard.writeText(tx);toast("Tiempos copiados")}catch{sheet(`<h2>Copia los tiempos</h2><textarea class="in" rows="5" readonly>${esc(tx)}</textarea><button class="btn" data-a="close">Hecho</button>`)}}
  else if(A==="more"){const[w,it]=ctx(b),ss=setsOf(w,it);ss.push({});upd(w.id,L=>L.ex[it.id]=ss);redraw(w,it)}
  else if(A==="warm"){upd(id,L=>L.warm=!L.warm);render(true)}
  else if(A==="rpe"){upd(id,L=>L.rpe=L.rpe===+b.dataset.n?null:+b.dataset.n);render(true)}
@@ -381,17 +460,20 @@ document.addEventListener("click",async e=>{const g=e.target.closest("[data-go]"
  else if(A==="delw2"){runsOf(id).forEach(r=>put("run",r.id,{...r,wid:null}));del("workout",id);del("log",id);close();go("#/")}
  else if(A==="delr")sheet(`<h2>¿Borrar esta actividad?</h2><button class="btn bad" data-a="delr2">Borrar actividad</button><button class="btn alt" data-a="close">Cancelar</button>`);
  else if(A==="delr2"){del("run",id);close();go("#/")}
+ else if(A==="met"){met=b.dataset.n;const y=b.closest(".chips").scrollLeft;const i=[...document.querySelectorAll(".chips")].indexOf(b.closest(".chips"));render(true);document.querySelectorAll(".chips").forEach(c=>c.scrollLeft=y)}
+ else if(A==="seg"){seg=seg===+b.dataset.n?-1:+b.dataset.n;render(true)}
+ else if(A==="update"){b.textContent="Buscando…";try{const c=await caches.open("dorsal-app"),old=await c.match("./")||await c.match("index.html"),bk=old&&await old.text();await c.delete("index.html",{ignoreSearch:true});let t;try{const q=await fetch("index.html?"+Date.now(),{cache:"no-store"});if(!q.ok)throw 0;t=await q.text();if(!t.includes("Dorsal"))throw 0}catch(e){if(bk)await c.put("index.html",new Response(bk,{headers:{"content-type":"text/html; charset=utf-8"}}));throw e}await c.delete("index.html",{ignoreSearch:true});const mk=()=>new Response(t,{headers:{"content-type":"text/html; charset=utf-8"}});await c.put("index.html",mk());await c.put("./",mk());location.reload()}catch{toast("No se ha podido comprobar. Revisa la conexión.");render(true)}}
  else if(A==="range"){range=b.dataset.n;render(true)}
  else if(A==="backup"){if(await save("dorsal-copia-"+today()+".json",JSON.stringify({dorsal:"copia",v:1,date:today(),data:S}),"application/json")){put("set","main",{...S.set.main,bk:today()});render(true)}}
- else if(A==="csv"){const R=[["Fecha","Entreno","Bloque","Ejercicio","Serie","kg","reps","cal","rpm","m","km","seg","min","Volumen kg"]];for(const w of Object.values(S.workout).sort((a,b)=>wdate(a)<wdate(b)?-1:1))for(const k of w.blocks)for(const it of k.items||[])setsOf(w,it).forEach((s,i)=>{if(s.ok)R.push([wdate(w),(w.num?w.num+" ":"")+w.title,k.name,it.name,i+1,s.kg,s.reps,s.cal,s.rpm,s.m,s.km,s.seg,s.min,vol(it,s)||null])});save("dorsal-series.csv",csv(R),"text/csv")}
- else if(A==="csvr"){const R=[["Fecha","Actividad","km","Tiempo (min)","Ritmo (min/km)","Pulso medio","Pulso máximo","Desnivel (m)","Calorías"]];for(const r of Object.values(S.run).sort((a,b)=>a.start-b.start))R.push([r.date,sport(r),+(r.dist/1000).toFixed(2),+(r.time/60).toFixed(1),isRun(r)?pace(r.dist/r.time):"",r.hr,r.hrx,r.asc,r.cal]);save("dorsal-actividades.csv",csv(R),"text/csv")}
+ else if(A==="csv"){const R=[["Fecha","Entreno","Bloque","Ejercicio","Serie","kg","reps","cal","rpm","m","km","seg","min","Tiempo (s)","Volumen kg"]];for(const w of Object.values(S.workout).sort((a,b)=>wdate(a)<wdate(b)?-1:1))for(const k of w.blocks)for(const it of k.items||[])setsOf(w,it).forEach((s,i)=>{if(s.ok)R.push([wdate(w),(w.num?w.num+" ":"")+w.title,k.name,it.name,i+1,s.kg,s.reps,s.cal,s.rpm,s.m,s.km,s.seg,s.min,s.t&&+s.t.toFixed(1),vol(it,s)||null])});save("dorsal-series.csv",csv(R),"text/csv")}
+ else if(A==="csvr"){const R=[["Fecha","Actividad","km","Tiempo (min)","Ritmo (min/km)","Pulso medio","Pulso máximo","Desnivel (m)","Calorías","Cadencia","Zancada (m)","Potencia (W)","Carga","Efecto aeróbico","Efecto anaeróbico"]];for(const r of Object.values(S.run).sort((a,b)=>a.start-b.start))R.push([r.date,sport(r),+(r.dist/1000).toFixed(2),+(r.time/60).toFixed(1),isRun(r)?pace(r.dist/r.time):"",r.hr,r.hrx,r.asc,r.cal,r.cad?Math.round(r.cad*(isRun(r)?2:1)):null,r.step?+(r.step/1000).toFixed(2):null,r.pw,r.load,r.te,r.ate]);save("dorsal-actividades.csv",csv(R),"text/csv")}
  else if(A==="prompt"){try{await navigator.clipboard.writeText(prompt_());toast("Instrucciones copiadas")}catch{sheet(`<h2>Copia este texto</h2><textarea class="in" rows="10" readonly>${esc(prompt_())}</textarea><button class="btn" data-a="close">Hecho</button>`)}}
 });
 document.addEventListener("change",e=>{const t=e.target;
- if(t.dataset.k){const[w,it]=ctx(t),i=+t.dataset.s,ss=setsOf(w,it).map(s=>({...s})),v=num(t.value);if(v==null)delete ss[i][t.dataset.k];else{ss[i][t.dataset.k]=v;fill(w,it,ss,i)}upd(w.id,L=>L.ex[it.id]=ss);
+ if(t.dataset.k){const[w,it]=ctx(t),i=+t.dataset.s,ss=setsOf(w,it).map(s=>({...s})),v=pv(t.dataset.k,t.value);if(v==null)delete ss[i][t.dataset.k];else{ss[i][t.dataset.k]=v;delete ss[i].auto;fill(w,it,ss,i)}upd(w.id,L=>L.ex[it.id]=ss);
   const nx=e.target;setTimeout(()=>{const a=document.activeElement,q=a&&a.dataset&&a.dataset.k&&a!==nx?[a.closest("[data-it]").dataset.it,a.dataset.s,a.dataset.k]:null;redraw(w,it);if(q&&q[0]===it.id){const f=[...document.querySelectorAll(".ex[data-it]")].find(x=>x.dataset.it===q[0]).querySelector(`input[data-s="${q[1]}"][data-k="${q[2]}"]`);f&&f.focus({preventScroll:true})}},0)}
  else if(t.dataset.l){const id=parts()[1],k=t.dataset.l;if(k==="date"&&!t.value)return;upd(id,L=>L[k]=t.value);if(k==="date")render(true)}
- else if(t.id==="lk"){const r=S.run[t.dataset.r];put("run",r.id,{...r,wid:t.value||null})}
+ else if(t.id==="lk"){const r=S.run[t.dataset.r];put("run",r.id,{...r,wid:t.value||null});if(t.value)autofill(S.workout[t.value])}
  else if(t.id==="fc")put("set","main",{...S.set.main,fc:num(t.value)})});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.l==="note")upd(parts()[1],L=>L.note=t.value)});
 document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.k)e.target.select()});
